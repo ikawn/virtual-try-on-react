@@ -44,3 +44,21 @@ test('proxy preserves queued response and keeps key upstream only',async()=>{
  const r=response();await route({get:n=>n==='origin'?'https://shop.example':'example-key-123',body:{capability:'tryon',queue:true}},r);
  assert.equal(r.code,202);assert.deepEqual(r.body,payload);assert.equal(sent.headers.Authorization,'Bearer test-secret');assert(!JSON.stringify(r.body).includes('test-secret'));
 });
+
+test('only local messages reach the interface for start, update and stream errors',async()=>{
+  const failure = new Error('private runtime details');
+  const a = fixture({loadSDK:async()=>{throw failure;}});
+  await a.c.start('first');
+  assert.equal(a.calls.reports.at(-1)[0],'error');
+  let streamError;
+  const b = fixture({loadSDK:async()=>({prepareMirrorRuntime(){},createMirrorClient({onError}){
+    streamError=onError;
+    return {connect:async()=>({set:async()=>{throw failure;},disconnect:async()=>{}})};
+  }})});
+  await b.c.start('first');
+  await b.c.change('next');
+  assert.equal(b.calls.reports.at(-1)[0],'update-error');
+  streamError(failure);
+  assert.ok(b.calls.reports.some(([state])=>state==='error'));
+  for (const f of [a,b]) assert.ok(!JSON.stringify(f.calls.reports).includes(failure.message));
+});

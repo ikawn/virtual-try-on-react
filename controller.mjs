@@ -28,7 +28,7 @@ export function createTryOnController({loadSDK, getCamera, video, sessionProvide
       const client = createMirrorClient({
         sessionProvider: options => sessionProvider({...options, requestKey:run.requestKey}),
         onQueue: q => { if (active()) report(q.status === 'admitted' ? 'connecting' : 'queued'); },
-        onError: e => { if (active()) { report('error', e.message); void stop().catch(() => {}); } }
+        onError: () => { if (active()) { report('error', 'The connection was interrupted. Start the try-on again.'); void stop().catch(() => {}); } }
       });
       run.live = await client.connect(run.camera, {
         capability: 'tryon', referenceImage, signal: run.abort.signal,
@@ -41,7 +41,15 @@ export function createTryOnController({loadSDK, getCamera, video, sessionProvide
       if (!active()) { await run.live.disconnect(); return; }
       report('live');
     } catch (e) {
-      if (active()) { current = null; run.abort.abort(); video.srcObject = null; report('error', e.message); }
+      if (active()) {
+        current = null;
+        run.abort.abort();
+        video.srcObject = null;
+        const message = e?.name === 'NotAllowedError' ? 'Allow camera access and try again.'
+          : e?.name === 'NotFoundError' ? 'Connect a camera and try again.'
+          : 'Could not start the try-on. Check camera access and your API key, then retry.';
+        report('error', message);
+      }
     } finally {
       if (!active()) stopTracks(run.camera);
     }
@@ -50,7 +58,7 @@ export function createTryOnController({loadSDK, getCamera, video, sessionProvide
     const run = current;
     if (!run?.live) return;
     try { await run.live.set({referenceImage}); }
-    catch (e) { if (current === run) report('update-error', e.message); }
+    catch { if (current === run) report('update-error', 'Could not change the garment. Choose another image or retry.'); }
   }
   return {start, stop, change};
 }
