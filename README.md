@@ -2,6 +2,10 @@
 
 Preview two sample garments, start a live camera session and switch garments without reconnecting. You can also upload a product photo.
 
+![Garment changing from a blue shirt to a beige jacket during a live iKawn Mirror try-on](./assets/garment-switch.gif)
+
+*The presenter is AI-generated. Try-on footage was filmed with iKawn, then sharpened for video.*
+
 ## Run the example
 
 Use Node.js 22.9 or later.
